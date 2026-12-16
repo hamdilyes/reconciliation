@@ -1355,7 +1355,7 @@ NIGHT_COLUMNS = ["value_date", "start_value_date", "model_version", "run", "stat
 
 
 def runs_night(runs: list[dict], folds: list[dict]) -> pd.DataFrame:
-    """The BE night reruns (night.csv, predict_be.py) of the ok runs, the newest done rerun per delivery, made with the
+    """The BE night reruns (night.csv, predict_be.py) of the ok runs, the newest done one per delivery, made with the
     fold now in force: value_date, model_version, run, the night backtest and the simulated stage position, the DB
     position, the decision row's check, the trade features."""
     frames = []

@@ -146,7 +146,7 @@ STREAK_MODELS = {"i__fr__qh__xbidlast7min__imb__gen1", "i__fr__qh__xbidlast7min_
 # day, and the FR exit (RTE, 'rte') already lands about 7 minutes after the delivery.
 LIVE_DIR = ROOT / "cache"
 LIVE_DAYS = 4                    # each refresh rewrites the deliveries of the last 4 days (the finals land the next day)
-LIVE_CARDS = ("cz", "cz_h", "cz5")   # the price cards that get live prices (cz5: the exit only; its entry is live)
+LIVE_CARDS = ("cz", "cz_h", "cz5")   # the price cards that get live prices (cz5: the exit only, its entry is live)
 
 # One connection per DB (user 2026-12-15, "really important"): at most ONE cquanta connection and ONE CWP connection at
 # a time, across everything the dashboard runs (data._Gate). The page reads no DB: the 15-minute job reads what it
