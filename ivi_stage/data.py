@@ -1351,7 +1351,7 @@ def cwp_trades_loaded(area: str, minutes: int) -> pd.Timestamp | None:
 NIGHT_COLUMNS = ["value_date", "start_value_date", "model_version", "run", "status", "night_mw", "night_score", "night_missing",
                  "stage_sim_mw", "stage_sim_score", "stage_sim_missing", "stage_db_mw", "decision_mw",
                  "decision_source", "decision_masked", "decision_reproduced", "score_reproduced", "live_score",
-                 "spreads", "trades_loaded_utc", "data_cutoff_utc", "cutoff_source", "db_now_differs"]
+                 "decision_score", "spreads", "trades_loaded_utc", "data_cutoff_utc", "cutoff_source", "db_now_differs"]
 
 
 def runs_night(runs: list[dict], folds: list[dict]) -> pd.DataFrame:
