@@ -922,7 +922,7 @@ def earlier_code(b: dict) -> None:
 
 # Models under heavy rework (user 2026-12-16): kept in the dropdown, nothing drawn when one is picked; every other
 # model as usual. Take a task out once its rework is done.
-REWORK = {"ivi_be_qn_lag6_gen1", "ivi_be_hn_lag9_gen1"}     # Zakaria's BE models: backtest redone with the code as is
+REWORK: set[str] = set()     # Zakaria's two BE models left it 2026-12-16 12:2x UTC: backtest redone with the code as is
 
 
 @st.fragment
