@@ -1,0 +1,7 @@
+streamlit==1.62.0
+plotly==7.0.0
+pandas==2.3.3
+numpy==2.4.6
+pyarrow==25.0.1
+psycopg2-binary==2.9.12
+requests==2.34.2
