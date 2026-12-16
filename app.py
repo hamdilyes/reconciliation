@@ -920,6 +920,11 @@ def earlier_code(b: dict) -> None:
                earlier[::-1], num={4})
 
 
+# Models under heavy rework (user 2026-12-16): kept in the dropdown, nothing drawn when one is picked; every other
+# model as usual. Take a task out once its rework is done.
+REWORK = {"ivi_be_qn_lag6_gen1", "ivi_be_hn_lag9_gen1"}     # Zakaria's BE models: backtest redone with the code as is
+
+
 @st.fragment
 def view(ms: list[dict], data: dict) -> None:
     """The page of the picked model, drawn from what this page load read: picking another model or another chart
@@ -935,6 +940,8 @@ def view(ms: list[dict], data: dict) -> None:
     m = labels[pick.selectbox("Model", list(labels), key="model", label_visibility="collapsed",
                               format_func=lambda t: D.model_label(labels[t]["model_name"], t))]
     pick.markdown(m["model_name"].replace("_", r"\_"))
+    if m["task"] in REWORK:             # under rework: nothing on the screen (user 2026-12-16)
+        return
     b = data[m["task"]]
     if isinstance(b, D.NoSnapshot):     # before the 15-minute job's first DB read: nothing to show, no text (user)
         return
