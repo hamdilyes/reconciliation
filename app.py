@@ -497,8 +497,10 @@ def chart_starts(code: list, first_qh) -> dict:
 
 
 def chart_figure(b: dict, start) -> tuple[go.Figure, list[str]]:
-    """The chart from one start: cumulative PnL, both lines from 0 there; before it only the dashed lines. And the
-    captions under it. Built by the page load, once per start, so picking a start only shows it."""
+    """The chart from one start: cumulative PnL, both lines from 0 there. And the captions under it. Built by the page
+    load, once per start, so picking a start only shows it. "Initial" spans every dashed line; a correction's chart
+    starts at that correction (user 2026-12-16: the chart moves to the left, the lines before it are off the chart). A
+    model followed to prod gets a red dashed line at its first prod delivery (user 2026-12-16)."""
     m, s_all, folds, fold, px = b["m"], b["s_all"], b["folds"], b["fold"], b["px"]
     dl = D.delivery_length(m["model_name"])
     naive = lambda t: t.tz_convert(C.PRAGUE).tz_localize(None)    # plotly axis time: Prague wall clock  # noqa: E731
@@ -563,7 +565,11 @@ def chart_figure(b: dict, start) -> tuple[go.Figure, list[str]]:
                   for i, r in enumerate(folds) if (fold == i).any()]
     else:       # no backtest folds: each model version stage ran, at its first stage quarter-hour
         marks += [(w, f"model v{v}", GREEN) for v, w in s_all.groupby("model_version")["start_value_date"].min().items()]
+    if "in_prod" in s_all and s_all["in_prod"].astype(bool).any():     # stage -> prod (config.PROD_TABLE)
+        marks.append((s_all.loc[s_all["in_prod"].astype(bool), "start_value_date"].min(), "prod", RED))
     marks = [(naive(w), label, color) for w, label, color in marks]
+    if anchor is not None and b["first_qh"] is not None and start > b["first_qh"]:     # a correction: from it on
+        marks = [mk for mk in marks if mk[0] >= anchor]
     ends = [w for w, _, _ in marks] + ([anchor] if anchor is not None else [])
     if not df.empty:
         ends.append(x.max())
@@ -613,11 +619,18 @@ def chart_figure(b: dict, start) -> tuple[go.Figure, list[str]]:
     return fig, captions
 
 
+# the models whose chart opens at the correction where their Current stage starts, not at "Initial" (user 2026-12-16:
+# Salah's CZ QH lag 6 opens at Correction 2)
+OPEN_AT_CURRENT = {"i__cz__qh__xbidlast7min__imb__gen1"}
+
+
 def chart(b: dict) -> None:
     """The chart from the start the user picks (built by the page load)."""
     # every model opens on "Initial" (user 2026-12-15; from 2026-12-11 the STAGE_FROM_LAST_FIX ones opened at their
-    # last correction)
+    # last correction), but those of OPEN_AT_CURRENT: at the correction where their Current stage starts
     first = "Initial"
+    if b["m"]["model_name"] in OPEN_AT_CURRENT and b["cur"] and f"Correction {b['cur']}" in b["charts"]:
+        first = f"Correction {b['cur']}"
     pick = st.segmented_control("Chart start", list(b["charts"]), default=first, label_visibility="collapsed",
                                 key=f"chart_start_{b['task']}") or first
     fig, captions = b["charts"][pick]
