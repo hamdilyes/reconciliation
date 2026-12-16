@@ -280,6 +280,23 @@ BACKTEST_RECIPES = {
         # days identical as stored 2026-12-16; the forest's threaded sums differ by 1e-13 between two DB runs too)
         "current_max_qh": 60 * 96,
     },
+    # Dany's FR hourly lag-9 models (cq-models PR #37, b7f745e; stage events at minute 53 from 2026-12-16 13:53 UTC, first
+    # delivery 15:00-16:00 UTC): the FR replay (predict_fr.py, his steps per Paris day as the live positions_for, a
+    # delivery's inputs = its own raw row), with the registered versions themselves (runs 8ad40d8d / b8af8b09 logged no
+    # train.py). One-shot as the quarter-hour ones (oneshot_fr.py; his forecast_vintages loaded per day with its own
+    # grid, its issue choice depends on the call's grid).
+    "ivi_fr_hn_lag9_gen1": {
+        "method": "replay_day", "predictor": "predict_fr.py", "folds": "registered",
+        "registered": {"project": "i__fr__hn__xbidlast7min__imb", "variant": "rank-compact-ida-nolimit",
+                       "use_entry_limit": False},
+        "diagnostics": "live_inputs", "db_app": "ivi-stage-dashboard:backtest", "current_max_qh": 60 * 24,
+    },
+    "ivi_fr_hn_lag9_gen1_limit": {
+        "method": "replay_day", "predictor": "predict_fr.py", "folds": "registered",
+        "registered": {"project": "i__fr__hn__xbidlast7min__imb", "variant": "rank-compact-ida-limit",
+                       "use_entry_limit": True},
+        "diagnostics": "live_inputs", "db_app": "ivi-stage-dashboard:backtest", "current_max_qh": 60 * 24,
+    },
     # Zakaria's BE quarter-hour lag-6 model (cq-models PR #27, #31, #32; stage from 2026-12-10 12:45 UTC). v1 was
     # packed from his run 93c10980 (no train.py): "registered" fold, the MLflow version itself, files hashed (check
     # "files"); task_files: the live job's folder of cq-models at that ref, saved next to the fold and mounted at /jobs.
