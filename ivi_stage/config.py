@@ -278,24 +278,24 @@ BACKTEST_RECIPES = {
     # "replay_qh": the live job's own replay (predict.py: open_model, build_row at the decision, his pull in full).
     # replay_once: about a minute per delivery (his pull in full), so every delivery is replayed once per fold, the
     # daily run too, at most current_max_qh per run (run_backtest.run_model): the 15-minute runs stay short.
-    # "replay_qh_asof" (2026-12-16): the replay reads the realised series as the DB held them at the live run's data
-    # cutoff (as_at_live_pull: run_backtest takes it from the live job's xyOps log; oneshot_be serves every query as
-    # at it), so a quarter written late (the BE midnight quarters, about 07:10 UTC the next day) is missing in the
-    # replay as it was live. The earlier "replay_qh" runs read the DB as it was when they ran: set aside, the page and
-    # the todo lists read only this method's runs.
+    # "replay_qh_code" (user 2026-12-16, redone from scratch): the cq-models code as it is, his pull reading the DB as
+    # it is when the backtest runs (the daytime one a few minutes after stage); no rule of the backtest's own for what
+    # the DB held at the live run: where the code has none, the backtest differs from stage and the page shows it.
+    # The earlier runs ("replay_qh", and the 2026-12-16 morning "as at the live pull" ones, "replay_qh_asof") are set
+    # aside: the page and the todo lists read only this method's runs.
     "ivi_be_qn_lag6_gen1": {
-        "method": "replay_qh_asof", "predictor": "predict_be.py", "folds": "registered",
+        "method": "replay_qh_code", "predictor": "predict_be.py", "folds": "registered",
         "registered": {"check": "files", "task_files": "origin/main"},
         "diagnostics": "live_inputs", "db_app": "ivi-stage-dashboard:backtest",
-        "replay_once": True, "current_max_qh": 8, "night": NIGHT_BE_QH, "one_shot": True, "as_at_live_pull": True,
+        "replay_once": True, "current_max_qh": 8, "night": NIGHT_BE_QH, "one_shot": True,
     },
     # Zakaria's BE hourly lag-9 model (cq-models PR #30, his run f46aedda, no train.py): as the BE quarter-hour one,
     # the same predictor (predict_be.py takes the task folder /jobs holds), one delivery an hour.
     "ivi_be_hn_lag9_gen1": {
-        "method": "replay_hour_asof", "predictor": "predict_be.py", "folds": "registered",
+        "method": "replay_hour_code", "predictor": "predict_be.py", "folds": "registered",
         "registered": {"check": "files", "task_files": "origin/main"},
         "diagnostics": "live_inputs", "db_app": "ivi-stage-dashboard:backtest",
-        "replay_once": True, "current_max_qh": 3, "night": NIGHT_BE_H, "one_shot": True, "as_at_live_pull": True,
+        "replay_once": True, "current_max_qh": 3, "night": NIGHT_BE_H, "one_shot": True,
     },
     # The AI CZ last5min models (cq-models PR #28 quarter-hour lag 6, #29 hourly lag 9; monthly folds trained by the
     # tasks' train.py): "registered" folds, the MLflow version itself, files hashed; the live job's own replay
