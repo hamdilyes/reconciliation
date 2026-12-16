@@ -1025,6 +1025,24 @@ def run_predictions(run: dict) -> pd.DataFrame:
 
 
 # ── what the live runs logged (xyOps job logs) ─────────────────────────────────────────────────────────────────────
+_JOB_LOGS: dict[str, str] = {}      # xyOps job id -> its log, once the job is over: a finished job's log never changes
+
+
+def _job_log(url: str, key: str, job: dict, timeout: int = 30) -> str | None:
+    """The log of an xyOps job (None when the read fails). A job that started over 30 minutes ago is over (the live
+    runs abort at 120 s), so its log is kept for the rest of this process: a catch-up reads the same days' logs after
+    every chunk, and would otherwise fetch them again one by one each time."""
+    jid = job["id"]
+    if jid in _JOB_LOGS:
+        return _JOB_LOGS[jid]
+    r = requests.get(f"{url}/api/app/get_job_log/v1", params={"id": jid}, headers={"X-API-Key": key}, timeout=timeout)
+    if not r.ok:
+        return None
+    if time.time() - float(job["started"]) > 1800:
+        _JOB_LOGS[jid] = r.text
+    return r.text
+
+
 def _live_probabilities(event_id: str, deliveries: list[str]) -> dict[str, dict]:
     """P(short_active) and P(long_active) the live run logged for each delivery (END stamp, as text), keyed like the
     input. Reads the event's job logs with the read-only xyOps key, newest first, back to the oldest delivery's run."""
@@ -1044,8 +1062,7 @@ def _live_probabilities(event_id: str, deliveries: list[str]) -> dict[str, dict]
             started = pd.Timestamp(job["started"], unit="s", tz="UTC")
             v = started.floor("15min") + pd.Timedelta(minutes=90)        # the delivery END this run decided
             if v in want and want[v] not in out:
-                log = requests.get(f"{url}/api/app/get_job_log/v1", params={"id": job["id"]},
-                                   headers={"X-API-Key": key}, timeout=30).text
+                log = _job_log(url, key, job) or ""
                 ps = re.search(r"P\(short_active\):\s*([\d.]+)", log)
                 pl = re.search(r"P\(long_active\):\s*([\d.]+)", log)
                 if ps and pl:
@@ -1075,8 +1092,7 @@ def _live_inputs(event_id: str, deliveries: list[str]) -> dict[str, dict]:
         if not rows:
             break
         for job in rows:
-            log = requests.get(f"{url}/api/app/get_job_log/v1", params={"id": job["id"]},
-                               headers={"X-API-Key": key}, timeout=30).text
+            log = _job_log(url, key, job) or ""
             d = re.search(r"\((\d{4}-\d{2}-\d{2}) \d{2}:\d{2}-(\d{2}:\d{2}) UTC\)", log)
             if not d:
                 continue
@@ -1201,9 +1217,7 @@ def live_missing(event_ids, starts: list[pd.Timestamp]) -> dict[str, dict]:
                 started = pd.Timestamp(job["started"], unit="s", tz="UTC")
                 for k, (lo, hi) in want.items():
                     if k not in out and lo < started <= hi:
-                        log = requests.get(f"{url}/api/app/get_job_log/v1", params={"id": job["id"]},
-                                           headers={"X-API-Key": key}, timeout=30)
-                        out[k] = _job_record(job, log.text if log.ok else "")
+                        out[k] = _job_record(job, _job_log(url, key, job) or "")
             if pd.Timestamp(rows[-1]["started"], unit="s", tz="UTC") <= oldest:
                 break
             offset += len(rows)
@@ -1291,9 +1305,8 @@ def live_logged(event_ids, starts: list[pd.Timestamp]) -> dict[str, dict]:
                 for k, (s, lo, hi) in want.items():
                     if k in out or not lo < started <= hi:
                         continue
-                    log = requests.get(f"{url}/api/app/get_job_log/v1", params={"id": job["id"]},
-                                       headers={"X-API-Key": key}, timeout=60)
-                    rec = _logged_delivery(log.text, s) if log.ok else None
+                    log = _job_log(url, key, job, timeout=60)
+                    rec = _logged_delivery(log, s) if log is not None else None
                     if rec is not None:
                         out[k] = dict(rec, job=job["id"], run_utc=f"{started:%Y-%m-%d %H:%M:%S}")
             if pd.Timestamp(rows[-1]["started"], unit="s", tz="UTC") <= oldest:
@@ -1342,7 +1355,7 @@ NIGHT_COLUMNS = ["value_date", "start_value_date", "model_version", "run", "stat
 
 
 def runs_night(runs: list[dict], folds: list[dict]) -> pd.DataFrame:
-    """The BE night reruns (night.csv, predict_be.py) of the ok runs, the newest done one per delivery, made with the
+    """The BE night reruns (night.csv, predict_be.py) of the ok runs, the newest done rerun per delivery, made with the
     fold now in force: value_date, model_version, run, the night backtest and the simulated stage position, the DB
     position, the decision row's check, the trade features."""
     frames = []
