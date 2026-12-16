@@ -284,7 +284,8 @@ BACKTEST_RECIPES = {
     # delivery 15:00-16:00 UTC): the FR replay (predict_fr.py, his steps per Paris day as the live positions_for, a
     # delivery's inputs = its own raw row), with the registered versions themselves (runs 8ad40d8d / b8af8b09 logged no
     # train.py). One-shot as the quarter-hour ones (oneshot_fr.py; his forecast_vintages loaded per day with its own
-    # grid, its issue choice depends on the call's grid).
+    # grid, its issue choice depends on the call's grid). Checked 2026-12-16 against the per-day DB pull: 4 of 4 Paris
+    # days identical for both (10, 11, 14, 15 Dec; raw rows, features, positions and limits as stored).
     "ivi_fr_hn_lag9_gen1": {
         "method": "replay_day", "predictor": "predict_fr.py", "folds": "registered",
         "registered": {"project": "i__fr__hn__xbidlast7min__imb", "variant": "rank-compact-ida-nolimit",
