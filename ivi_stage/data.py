@@ -396,36 +396,39 @@ def _daily_eurczk(start, end) -> pd.Series:
     return daily[~daily.index.duplicated(keep="last")].reindex(days).ffill().rename("eurczk")
 
 
-def _fr_entry_vwap(lo, hi, conn=None) -> pd.Series:
-    """Dany's entry (ivi_dany.db.entry_vwap, gate offset 0): the VWAP of the FR 15-min prints (FR on either side)
-    executed in (end - 82', end - 75'], on the delivery END, for the ends in (lo, hi]. No print = no row."""
-    w0, w1 = C.FR_ENTRY_WINDOW_MIN
+def _fr_entry_vwap(lo, hi, conn=None, minutes: int = 15, window: tuple = C.FR_ENTRY_WINDOW_MIN) -> pd.Series:
+    """Dany's entry (ivi_dany.db.entry_vwap, gate offset 0): the VWAP of the FR prints of the contract of `minutes`
+    (15, or 60 for the hourly card) (FR on either side) executed in (end - window[0]', end - window[1]'] (82, 75 for a
+    quarter-hour; 127, 120 for an hour), on the delivery END, for the ends in (lo, hi]. No print = no row."""
+    w0, w1 = window
     df = _sql("""
         SELECT t.delivery_end AS value_date,
                sum(t.price * abs(t.volume)) / NULLIF(sum(abs(t.volume)), 0) AS vwap
         FROM exchange_market_data.trades t
         WHERE (t.trading_area_buy = 'fr' OR t.trading_area_sell = 'fr')
-          AND t.delivery_len_minutes = 15 AND t.delivery_end = t.delivery_start + interval '15 minutes'
+          AND t.delivery_len_minutes = %(m)s AND t.delivery_end = t.delivery_start + %(m)s * interval '1 minute'
           AND t.delivery_end > %(lo)s AND t.delivery_end <= %(hi)s
           AND t.execution_time >  t.delivery_end - %(w0)s * interval '1 minute'
           AND t.execution_time <= t.delivery_end - %(w1)s * interval '1 minute'
-        GROUP BY t.delivery_end""", dict(lo=lo.to_pydatetime(), hi=hi.to_pydatetime(), w0=w0, w1=w1), conn=conn)
+        GROUP BY t.delivery_end""", dict(lo=lo.to_pydatetime(), hi=hi.to_pydatetime(), w0=w0, w1=w1, m=minutes),
+        conn=conn)
     if df.empty:
         return _no_rows("entry")
     s = pd.Series(pd.to_numeric(df["vwap"], errors="coerce").values, index=_utc(df["value_date"]), name="entry")
     return s.dropna().sort_index()
 
 
-def _fr_imbalance(lo, hi) -> pd.DataFrame:
+def _fr_imbalance(lo, hi, minutes: int = 15) -> pd.DataFrame:
     """The FR imbalance prices (EUR/MWh) of a long and of a short, latest priority, on the delivery END, for the ends
-    in (lo, hi] (his db.imbalance_prices). cquanta only: CWP denies dashboard.imbalance_dataset."""
+    in (lo, hi] (his db.imbalance_prices): the rows of `minutes` (15, or 60 for the hourly card: the hour's own row,
+    as his contract_minutes 60). cquanta only: CWP denies dashboard.imbalance_dataset."""
     df = _sql("""
         SELECT i.value_date, last(i.imbalance_price_brp_long, i.priority) AS exit_long,
                last(i.imbalance_price_brp_short, i.priority) AS exit_short
         FROM dashboard.imbalance_dataset i
         WHERE i.trading_area = 'fr' AND i.value_date > %(lo)s AND i.value_date <= %(hi)s
-          AND EXTRACT(EPOCH FROM i.value_date - i.start_value_date) / 60 = 15
-        GROUP BY i.value_date""", dict(lo=lo.to_pydatetime(), hi=hi.to_pydatetime()))
+          AND EXTRACT(EPOCH FROM i.value_date - i.start_value_date) / 60 = %(m)s
+        GROUP BY i.value_date""", dict(lo=lo.to_pydatetime(), hi=hi.to_pydatetime(), m=minutes))
     out = pd.DataFrame({c: pd.to_numeric(df[c], errors="coerce").values for c in ("exit_long", "exit_short")},
                        index=_utc(df["value_date"]) if not df.empty else pd.DatetimeIndex([], tz="UTC"))
     return out.sort_index()
@@ -567,6 +570,11 @@ def prices(model_name: str, start: pd.Timestamp, end: pd.Timestamp, live: bool =
     if card == "fr":
         entry = _cquanta_then_cwp(_fr_entry_vwap, start, end, sources, "entry")
         imb = _fr_imbalance(start - QH, end)
+        px = pd.concat([entry, imb], axis=1).reindex(grid)
+    elif card == "fr_h":   # Dany's FR hourly: the 60-min contract's prints, the hour's own imbalance row
+        entry = _cquanta_then_cwp(lambda lo, hi, conn: _fr_entry_vwap(lo, hi, conn, 60, C.FR_H_ENTRY_WINDOW_MIN),
+                                  start, end, sources, "entry", step)
+        imb = _fr_imbalance(start - step, end, 60)
         px = pd.concat([entry, imb], axis=1).reindex(grid)
     elif card == "be":     # Zakaria's: CWP trades, 116607 (an hour: the mean of its four quarter-hours)
         m = int(step / pd.Timedelta(minutes=1))

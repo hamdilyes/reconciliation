@@ -69,11 +69,13 @@ STAGE_GRID_FROM = {"i__cz__qh__xbidlast7min__imb__gen1": "2026-12-01 19:15",
                    "i__cz__hn__xbidlast7min__imb__gen1": "2026-12-02 09:00"}
 # Length of a delivery, per model (minutes); every other model trades quarter-hours (15).
 DELIVERY_MINUTES = {"i__cz__hn__xbidlast7min__imb__gen1": 60, "i__cz__hn__xbidlast5min__imb__gen1": 60,
-                    "i__be__h__xbidlast10min__imb__gen1": 60}
+                    "i__be__h__xbidlast10min__imb__gen1": 60, "i__fr__hn__xbidlast7min__imb__gen1": 60,
+                    "i__fr__hn__xbidlast7min__imb__gen1__limit": 60}
 # Who owns each model: the dropdown shows "<owner> - <COUNTRY>-<QH|H>-lag<N>" (user 2026-12-02, e.g. "Salah -
 # CZ-QH-lag6"), the full model name under it. A model without an owner here shows its model name.
 MODEL_OWNERS = {"i__cz__qh__xbidlast7min__imb__gen1": "Salah", "i__cz__hn__xbidlast7min__imb__gen1": "Salah",
                 "i__fr__qh__xbidlast7min__imb__gen1": "Dany", "i__fr__qh__xbidlast7min__imb__gen1__limit": "Dany",
+                "i__fr__hn__xbidlast7min__imb__gen1": "Dany", "i__fr__hn__xbidlast7min__imb__gen1__limit": "Dany",
                 "i__be__qh__xbidlast10min__imb__gen1": "Zakaria", "i__be__h__xbidlast10min__imb__gen1": "Zakaria",
                 # the CZ last5min models (cq-models PR #28, #29): "AI", at the very bottom of the dropdown
                 # (user 2026-12-10, AI_OWNER)
@@ -95,6 +97,11 @@ ENTRY_LEAD_MIN, ENTRY_WINDOW_MIN = 60, 7
 # brp_long for a long, brp_short for a short), PnL = 0.25 h x MW x (exit - entry). His model sets no entry limit
 # (FrQuarterlyRankCompactIdaNoLimit), so a print in the window = a fill.
 FR_ENTRY_WINDOW_MIN = (82, 75)               # minutes before the delivery end
+# FR hourly (Dany's I_FR_HN_XBIDLAST7MIN_IMB, cq-models PR #37, stage from 2026-12-16): the FR card on the HOURLY
+# contract: entry = VWAP of the FR 60-min prints (delivery_len_minutes 60) executed in (end - 127', end - 120'] (no
+# cross-border gate offset), exit = the FR imbalance price of the hour (the 60-minute rows of dashboard.imbalance_dataset,
+# latest priority, brp_long / brp_short), PnL = 1 h x MW x (exit - entry). The limit variant fills as the FR limit card.
+FR_H_ENTRY_WINDOW_MIN = (127, 120)
 # CZ hourly (Salah's G6-1 lag-9 card, exp 370): entry = VWAP of the OTE prints of the HOURLY contract (ote.trades
 # product 60) in [start - 67', start - 60'), exit = the mean of the hour's four 113751 quarter-hour prices (CZK, all
 # four published) at the delivery day's EUR/CZK rate, PnL = 1 h x MW x (exit - entry); no print = no fill, 0.
@@ -120,8 +127,9 @@ CZ5_FX = 24.25
 PRICE_CARDS = {"i__cz__qh__xbidlast7min__imb__gen1": "cz", "i__fr__qh__xbidlast7min__imb__gen1": "fr",
                "i__cz__hn__xbidlast7min__imb__gen1": "cz_h", "i__fr__qh__xbidlast7min__imb__gen1__limit": "fr",
                "i__be__qh__xbidlast10min__imb__gen1": "be", "i__be__h__xbidlast10min__imb__gen1": "be",
-               "i__cz__qh__xbidlast5min__imb__gen1": "cz5", "i__cz__hn__xbidlast5min__imb__gen1": "cz5"}
-LIMIT_MODELS = {"i__fr__qh__xbidlast7min__imb__gen1__limit"}
+               "i__cz__qh__xbidlast5min__imb__gen1": "cz5", "i__cz__hn__xbidlast5min__imb__gen1": "cz5",
+               "i__fr__hn__xbidlast7min__imb__gen1": "fr_h", "i__fr__hn__xbidlast7min__imb__gen1__limit": "fr_h"}
+LIMIT_MODELS = {"i__fr__qh__xbidlast7min__imb__gen1__limit", "i__fr__hn__xbidlast7min__imb__gen1__limit"}
 # Under a red Current stage status, a green line with the aligned quarter-hours in a row since the newest mismatch
 # (user 2026-12-09: FR lag6 without limit, as it was never fixed its total stays below 100%; then the limit model too)
 STREAK_MODELS = {"i__fr__qh__xbidlast7min__imb__gen1", "i__fr__qh__xbidlast7min__imb__gen1__limit"}
