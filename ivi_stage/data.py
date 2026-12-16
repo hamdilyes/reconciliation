@@ -1223,12 +1223,13 @@ def _logged_delivery(log: str, start: pd.Timestamp) -> dict | None:
     d = re.search(r"\((\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})-\d{2}:\d{2} UTC\)", log)
     if not d or pd.Timestamp(f"{d.group(1)} {d.group(2)}", tz="UTC") != start:
         return None
-    rec: dict = {"position_mw": None, "score": None, "missing": None, "row": None}
+    rec: dict = {"position_mw": None, "score": None, "score_text": None, "missing": None, "row": None}
     p = re.search(r"\] (LONG|SHORT|NO TRADE) ([+-]?[\d.]+) MW([^\n]*)", log)
     if p:
         rec["position_mw"] = float(p.group(2))
         sc = re.search(r", score ([+-]?[\d.]+)", p.group(3))
         rec["score"] = float(sc.group(1)) if sc else None
+        rec["score_text"] = sc.group(1) if sc else None     # as printed: its decimals (predict_be.same_score)
         miss = re.search(r"; missing (\[.*?\])", p.group(3))
         rec["missing"] = ast.literal_eval(miss.group(1)) if miss else []
     row = re.search(r"\] inputs (\{[^\n]*\})", log)
