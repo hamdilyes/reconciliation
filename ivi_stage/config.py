@@ -288,6 +288,7 @@ BACKTEST_RECIPES = {
         "registered": {"check": "files", "task_files": "origin/main"},
         "diagnostics": "live_inputs", "db_app": "ivi-stage-dashboard:backtest",
         "replay_once": True, "current_max_qh": 8, "night": NIGHT_BE_QH, "one_shot": True, "as_at_live_pull": True,
+        "paused": True,     # 2026-12-16: redone from scratch with the code as it is (user)
     },
     # Zakaria's BE hourly lag-9 model (cq-models PR #30, his run f46aedda, no train.py): as the BE quarter-hour one,
     # the same predictor (predict_be.py takes the task folder /jobs holds), one delivery an hour.
@@ -296,6 +297,7 @@ BACKTEST_RECIPES = {
         "registered": {"check": "files", "task_files": "origin/main"},
         "diagnostics": "live_inputs", "db_app": "ivi-stage-dashboard:backtest",
         "replay_once": True, "current_max_qh": 3, "night": NIGHT_BE_H, "one_shot": True, "as_at_live_pull": True,
+        "paused": True,     # 2026-12-16: redone from scratch with the code as it is (user)
     },
     # The AI CZ last5min models (cq-models PR #28 quarter-hour lag 6, #29 hourly lag 9; monthly folds trained by the
     # tasks' train.py): "registered" folds, the MLflow version itself, files hashed; the live job's own replay
