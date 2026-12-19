@@ -350,7 +350,7 @@ BACKTEST_RECIPES = {
     # own replay (predict_be_ai.py: open_model, the live pull without its data cache, build_row + decide for the
     # quarter-hour, live_row + predict for the hour). one_shot: oneshot_be_ai.py records each of the live pull's
     # queries once over the union of the deliveries' ranges and serves each delivery its own range (2026-12-19:
-    # QH 3 of 3 and H 2 of 2 identical to the per-delivery pull, predictions and every feature, all equal to stage).
+    # QH 3 of 3 and H 2 of 2 identical to the per-delivery pull, predictions and every feature; all equal to stage).
     "ivi_be_qn_lag6_gen1_ai": {
         "method": "replay_qh_code", "predictor": "predict_be_ai.py", "folds": "registered",
         "registered": {"check": "files", "task_files": "origin/main"},
