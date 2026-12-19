@@ -84,6 +84,9 @@ MODEL_OWNERS = {"i__cz__qh__xbidlast7min__imb__gen1": "Salah", "i__cz__hn__xbidl
                 # our BE models (cq-models PR #38, #41, renamed in #42): "AI" too (user 2026-12-19)
                 "i__be__qh__xbidlast9min__imb__gen_1_AI": "AI", "i__be__h__xbidlast9min__imb__gen_1_AI": "AI"}
 AI_OWNER = "AI"                              # the dropdown lists this owner's models last
+# First training day of a model whose MLflow runs log none (data.registered_versions): AI-H's pack (ivi-be-hn-ai
+# pack_model.py) logs no start; and its be_hn_ai.fit trains on every month of the frame, which starts at FIRST_DAY.
+TRAIN_START_FALLBACK = {"i__be__h__xbidlast9min__imb__gen_1_AI": "2025-01-01"}
 STAGE_CATEGORY = "stage"                     # xyOps category title
 PROD_CATEGORY = "prod"                       # xyOps category title (a model promoted to prod, see PROD_TABLE)
 IVI_PREFIX = "i__"                           # IvI model names start with i__ (exvi ones with e__)
