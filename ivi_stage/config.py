@@ -345,6 +345,24 @@ BACKTEST_RECIPES = {
         # oneshot_czh5 (2026-12-16): 5 of 5 hours MW, logit and 112/112 identical to the per-hour pull; the raw rows
         # are the same set (the minute frame in another order), trades still arriving aside
     },
+    # The AI BE models (cq-models PR #38 quarter-hour lag 6, #41 hourly lag 9, renamed xbidlast9min by #42; v1 of each
+    # packed by hand, no retrain task yet): "registered" folds, the MLflow version itself, files hashed; the live job's
+    # own replay (predict_be_ai.py: open_model, the live pull without its data cache, build_row + decide for the
+    # quarter-hour, live_row + predict for the hour). one_shot: oneshot_be_ai.py records each of the live pull's
+    # queries once over the union of the deliveries' ranges and serves each delivery its own range (2026-12-19:
+    # QH 3 of 3 and H 2 of 2 identical to the per-delivery pull, predictions and every feature, all equal to stage).
+    "ivi_be_qn_lag6_gen1_ai": {
+        "method": "replay_qh_code", "predictor": "predict_be_ai.py", "folds": "registered",
+        "registered": {"check": "files", "task_files": "origin/main"},
+        "diagnostics": "live_inputs", "db_app": "ivi-stage-dashboard:backtest",
+        "replay_once": True, "current_max_qh": 8, "one_shot": True,
+    },
+    "ivi_be_hn_lag9_gen1_ai": {
+        "method": "replay_hour_code", "predictor": "predict_be_ai.py", "folds": "registered",
+        "registered": {"check": "files", "task_files": "origin/main"},
+        "diagnostics": "live_inputs", "db_app": "ivi-stage-dashboard:backtest",
+        "replay_once": True, "current_max_qh": 4, "one_shot": True,
+    },
 }
 # Models without a backtest recipe whose MLflow versions still get the backtest's own copy (run_backtest.ensure_copies)
 MODEL_COPIES: dict = {}
