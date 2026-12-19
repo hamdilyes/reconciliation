@@ -70,7 +70,8 @@ STAGE_GRID_FROM = {"i__cz__qh__xbidlast7min__imb__gen1": "2026-12-01 19:15",
 # Length of a delivery, per model (minutes); every other model trades quarter-hours (15).
 DELIVERY_MINUTES = {"i__cz__hn__xbidlast7min__imb__gen1": 60, "i__cz__hn__xbidlast5min__imb__gen1": 60,
                     "i__be__h__xbidlast10min__imb__gen1": 60, "i__fr__hn__xbidlast7min__imb__gen1": 60,
-                    "i__fr__hn__xbidlast7min__imb__gen1__limit": 60}
+                    "i__fr__hn__xbidlast7min__imb__gen1__limit": 60,
+                    "i__be__h__xbidlast9min__imb__gen_1_AI": 60}
 # Who owns each model: the dropdown shows "<owner> - <COUNTRY>-<QH|H>-lag<N>" (user 2026-12-02, e.g. "Salah -
 # CZ-QH-lag6"), the full model name under it. A model without an owner here shows its model name.
 MODEL_OWNERS = {"i__cz__qh__xbidlast7min__imb__gen1": "Salah", "i__cz__hn__xbidlast7min__imb__gen1": "Salah",
@@ -79,7 +80,9 @@ MODEL_OWNERS = {"i__cz__qh__xbidlast7min__imb__gen1": "Salah", "i__cz__hn__xbidl
                 "i__be__qh__xbidlast10min__imb__gen1": "Zakaria", "i__be__h__xbidlast10min__imb__gen1": "Zakaria",
                 # the CZ last5min models (cq-models PR #28, #29): "AI", at the very bottom of the dropdown
                 # (user 2026-12-10, AI_OWNER)
-                "i__cz__qh__xbidlast5min__imb__gen1": "AI", "i__cz__hn__xbidlast5min__imb__gen1": "AI"}
+                "i__cz__qh__xbidlast5min__imb__gen1": "AI", "i__cz__hn__xbidlast5min__imb__gen1": "AI",
+                # our BE models (cq-models PR #38, #41, renamed in #42): "AI" too (user 2026-12-19)
+                "i__be__qh__xbidlast9min__imb__gen_1_AI": "AI", "i__be__h__xbidlast9min__imb__gen_1_AI": "AI"}
 AI_OWNER = "AI"                              # the dropdown lists this owner's models last
 STAGE_CATEGORY = "stage"                     # xyOps category title
 PROD_CATEGORY = "prod"                       # xyOps category title (a model promoted to prod, see PROD_TABLE)
@@ -128,7 +131,9 @@ PRICE_CARDS = {"i__cz__qh__xbidlast7min__imb__gen1": "cz", "i__fr__qh__xbidlast7
                "i__cz__hn__xbidlast7min__imb__gen1": "cz_h", "i__fr__qh__xbidlast7min__imb__gen1__limit": "fr",
                "i__be__qh__xbidlast10min__imb__gen1": "be", "i__be__h__xbidlast10min__imb__gen1": "be",
                "i__cz__qh__xbidlast5min__imb__gen1": "cz5", "i__cz__hn__xbidlast5min__imb__gen1": "cz5",
-               "i__fr__hn__xbidlast7min__imb__gen1": "fr_h", "i__fr__hn__xbidlast7min__imb__gen1__limit": "fr_h"}
+               "i__fr__hn__xbidlast7min__imb__gen1": "fr_h", "i__fr__hn__xbidlast7min__imb__gen1__limit": "fr_h",
+               # our BE models: their own target code (be_qn_ai / be_hn_ai) prices as Zakaria's card
+               "i__be__qh__xbidlast9min__imb__gen_1_AI": "be", "i__be__h__xbidlast9min__imb__gen_1_AI": "be"}
 LIMIT_MODELS = {"i__fr__qh__xbidlast7min__imb__gen1__limit", "i__fr__hn__xbidlast7min__imb__gen1__limit"}
 # Under a red Current stage status, a green line with the aligned quarter-hours in a row since the newest mismatch
 # (user 2026-12-09: FR lag6 without limit, as it was never fixed its total stays below 100%; then the limit model too)

@@ -39,7 +39,7 @@ def model_label(model_name: str, task: str) -> str:
     if not owner or len(parts) < 3 or not lag:
         return model_name
     res = "H" if delivery_length(model_name) == pd.Timedelta(hours=1) else "QH"
-    extra = "" if re.fullmatch(r"gen\d+", parts[-1]) else f"-{parts[-1]}"
+    extra = "" if re.fullmatch(r"gen_?\d+(_AI)?", parts[-1]) else f"-{parts[-1]}"     # gen1, our BE gen_1_AI
     return f"{owner} - {parts[1].upper()}-{res}-lag{lag.group(1)}{extra}"
 
 
