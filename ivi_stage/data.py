@@ -849,7 +849,7 @@ def registered_versions(model_name: str) -> list[dict]:
         rtags = {t["key"]: t["value"] for t in run["data"].get("tags", [])}
         end = pd.Timestamp(int(run["info"]["start_time"]), unit="ms", tz="UTC")     # as stage_training reads it
         wall = params.get("train_wall_s")
-        # the training cut: the version's tag or the run's, the run's train_end param, else (a run logged by its author,
+        # the training cut: the version's or run's tag, the run's train_end param, else (a run logged by its author,
         # e.g. Dany's FR limit v1) the end of its last training day in local time (run_train_end_date is inclusive)
         last_day = params.get("run_train_end_date")
         day_end = (f"{(pd.Timestamp(last_day) + pd.Timedelta(days=1)).tz_localize(C.PRAGUE).tz_convert('UTC'):%Y-%m-%d %H:%M}"

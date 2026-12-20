@@ -354,17 +354,21 @@ BACKTEST_RECIPES = {
     # quarter-hour, live_row + predict for the hour). one_shot: oneshot_be_ai.py records each of the live pull's
     # queries once over the union of the deliveries' ranges and serves each delivery its own range (2026-12-19:
     # QH 3 of 3 and H 2 of 2 identical to the per-delivery pull, predictions and every feature; all equal to stage).
+    # night: rerun with the BE trades once CWP holds them, as Zakaria's BE models (the user, 2026-12-20): the entry VWAP goes
+    # into the AI code's own hooks (build_row vwap= for the quarter-hour, entry_vwap + make_frame for the hour); the
+    # decision row = the hour's xyOps "inputs" line, the quarter-hour's earliest saved daytime replay masked by the DB
+    # missing_data (2026-12-20: QH 3 of 3 and H 2 of 2 reproduce the DB position, direct = one-shot load + replay).
     "ivi_be_qn_lag6_gen1_ai": {
         "method": "replay_qh_code", "predictor": "predict_be_ai.py", "folds": "registered",
         "registered": {"check": "files", "task_files": "origin/main"},
         "diagnostics": "live_inputs", "db_app": "ivi-stage-dashboard:backtest",
-        "replay_once": True, "current_max_qh": 8, "one_shot": True,
+        "replay_once": True, "current_max_qh": 8, "one_shot": True, "night": NIGHT_BE_QH,
     },
     "ivi_be_hn_lag9_gen1_ai": {
         "method": "replay_hour_code", "predictor": "predict_be_ai.py", "folds": "registered",
         "registered": {"check": "files", "task_files": "origin/main"},
         "diagnostics": "live_inputs", "db_app": "ivi-stage-dashboard:backtest",
-        "replay_once": True, "current_max_qh": 4, "one_shot": True,
+        "replay_once": True, "current_max_qh": 4, "one_shot": True, "night": NIGHT_BE_H,
     },
 }
 # Models without a backtest recipe whose MLflow versions still get the backtest's own copy (run_backtest.ensure_copies)
