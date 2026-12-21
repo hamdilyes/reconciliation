@@ -660,6 +660,8 @@ def late_cell(rec: dict | None) -> str:
     if rec is not None and "late_names" in rec:
         names = rec["late_names"]
         return ("<br>".join(f"{html.escape(n)}: missing in the live run" for n in names) if names else "/")
+    if rec is not None and "missing_inputs" in rec and "live" not in rec:
+        return "not checked yet"            # the run wrote its mismatches and is still reading the xyOps logs
     if rec is not None and "missing_inputs" in rec and rec.get("live") is None:
         return "live run log not found"
     if rec is None or rec.get("late_inputs") is None:
