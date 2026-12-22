@@ -654,11 +654,12 @@ def chart(b: dict) -> None:
         charts = by_exit[x]
     fig, captions = charts[pick]
     st.plotly_chart(fig, width="stretch")
-    if by_exit:     # the picked exit's last price before the last stage delivery: the later ones are not priced
-        last, dl = b.get("exit_last", {}).get(x), D.delivery_length(b["m"]["model_name"])
-        if last is None:
+    if by_exit:     # the picked exit ends before the other one: the deliveries after it are not priced
+        lasts, dl = b.get("exit_last", {}), D.delivery_length(b["m"]["model_name"])
+        known, last = [t for t in lasts.values() if t is not None], lasts.get(x)
+        if known and last is None:
             st.caption(f"{C.BE_EXITS[x]} has no price for these deliveries yet.")
-        elif not b["s_all"].empty and last < b["s_all"]["value_date"].max():
+        elif known and last < max(known):
             s = (last - dl).tz_convert(C.PRAGUE)
             st.caption(f"{C.BE_EXITS[x]} has prices up to {s:%a %d %b %H:%M}-{s + dl:%H:%M} Prague; "
                        "the later deliveries are not priced.")
