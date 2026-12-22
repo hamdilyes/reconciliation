@@ -176,6 +176,11 @@ PAGE_REFRESH_S = 13 * 60         # due again after 13 min: a 15-minute run start
 # Decision time of a stage quarter-hour = the live run's start: the xyOps event runs at :06/:21/:36/:51 UTC and decides
 # the quarter-hour starting 69 minutes later. Its data load happens about 20 s into the run.
 DECISION_LEAD_MIN = 69
+# A version promoted by hand (is-deploy) trades the first delivery whose live run starts after the alias moved: its
+# fold starts at registration + the model's decision lead, rounded up to the delivery grid (data.registered_folds).
+# The AI CZ last5min jobs decide 69 min (QH gate) and 70 min (hour) before delivery start (user 2026-12-22: v2 of each,
+# promoted 16:56 UTC, first traded 18:15 UTC and 19:00 UTC).
+REGISTERED_DECISION_LEAD_MIN = {"i__cz__qh__xbidlast5min__imb__gen1": 69, "i__cz__hn__xbidlast5min__imb__gen1": 70}
 QH_HOURS = 0.25
 IMBALANCE_PRICE_TS = 113751
 
@@ -203,8 +208,13 @@ STAGE_FIXES = {
     # in the comment.
     "i__be__qh__xbidlast10min__imb__gen1": [("2026-12-11 00:15", "Code correction")],   # 2026-12-10 23:04:09
     "i__be__h__xbidlast10min__imb__gen1": [("2026-12-11 02:00", "Code correction")],    # 2026-12-11 00:49:48
-    "i__cz__qh__xbidlast5min__imb__gen1": [("2026-12-11 11:45", "Code correction")],    # 2026-12-11 10:38:51
-    "i__cz__hn__xbidlast5min__imb__gen1": [("2026-12-11 12:00", "Code correction")],    # 2026-12-11 10:54:16
+    # The AI CZ models corrected (user 2026-12-22): cq-models #46 / #47 merged 16:27 UTC, v2 @stage 16:56 UTC (the
+    # runs between refused v1). QH: first v2 row inserted 17:09:09; H: the 17:53 run aborted (19:00 delivery), the
+    # 18:53 run wrote the first v2 row.
+    "i__cz__qh__xbidlast5min__imb__gen1": [("2026-12-11 11:45", "Code correction"),     # 2026-12-11 10:38:51
+                                           ("2026-12-22 18:15", "Corrected model (PR #46)")],
+    "i__cz__hn__xbidlast5min__imb__gen1": [("2026-12-11 12:00", "Code correction"),     # 2026-12-11 10:54:16
+                                           ("2026-12-22 20:00", "Corrected model (PR #47)")],
 }
 # Models whose Current stage starts at their last fix even when the stage code before it is fully aligned too: it
 # counts the quarter-hours from the correction on only (user 2026-12-11).

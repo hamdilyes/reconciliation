@@ -792,7 +792,8 @@ def registered_folds(model_name: str, versions: list[dict] | None = None) -> lis
     """The model versions stage may trade, oldest first: every MLflow version with for_predictions=True (a version
     whose switch failed is tagged False and never traded), with its training cut and the first delivery it trades:
     its first_delivery_utc tag for a weekly retrain of cq-models' train.py (CZ: Tuesday 06:45-07:00 Prague, after the
-    05:30 switch), else its registration time (promoted by hand with is-deploy, which sets the alias at once), or the
+    05:30 switch), else its registration time (promoted by hand with is-deploy, which sets the alias at once; plus the
+    decision lead, on the delivery grid, for C.REGISTERED_DECISION_LEAD_MIN), or the
     run's first_delivery_utc tag when that is later (the AI monthly folds: the alias moves at the run's switch).
     Read fresh from MLflow (REST, .prod-env login), or from `versions` (registered_versions, already read)."""
     out = []
@@ -802,6 +803,9 @@ def registered_folds(model_name: str, versions: list[dict] | None = None) -> lis
         cut = pd.Timestamp(v["cut_utc"])
         cut = cut.tz_localize("UTC") if cut.tzinfo is None else cut.tz_convert("UTC")
         frm = v["registered"]
+        lead = C.REGISTERED_DECISION_LEAD_MIN.get(model_name)
+        if lead is not None:                 # the first delivery decided after the alias moved (on the grid)
+            frm = (frm + pd.Timedelta(minutes=lead)).ceil(delivery_length(model_name))
         if v.get("run_first_delivery_utc"):
             frm = max(frm, pd.Timestamp(v["run_first_delivery_utc"], tz="UTC"))
         out.append(dict(v, cut_utc=f"{cut:%Y-%m-%d %H:%M}",
