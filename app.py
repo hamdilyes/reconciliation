@@ -431,13 +431,7 @@ def load(m: dict) -> dict:
              fold_files=fold_files, version_files=version_files, trained=trained, missing=never_written,
              night=night, night_meta=next((r["night"] for r in reversed(runs) if isinstance(r.get("night"), dict)),
                                           None))
-    starts = chart_starts(code, first_qh).items()
-    # a BE card: the chart of each exit (config.BE_EXITS, user 2026-12-22), the toggle above it shows one
-    b["charts_by_exit"] = {x: {label: chart_figure(dict(b, px=D.with_exit(px, x)), start) for label, start in starts}
-                           for x in D.be_exits(px)} or None
-    b["exit_last"] = {x: D.with_exit(px, x)["exit_long"].last_valid_index() for x in D.be_exits(px)}
-    b["charts"] = ((b["charts_by_exit"] or {}).get(C.BE_EXIT_DEFAULT)
-                   or {label: chart_figure(b, start) for label, start in starts})
+    b["charts"] = {label: chart_figure(b, start) for label, start in chart_starts(code, first_qh).items()}
     return b
 
 
@@ -637,32 +631,10 @@ def chart(b: dict) -> None:
     first = "Initial"
     if b["m"]["model_name"] in OPEN_AT_CURRENT and b["cur"] and f"Correction {b['cur']}" in b["charts"]:
         first = f"Correction {b['cur']}"
-    charts, by_exit = b["charts"], b.get("charts_by_exit")
-    left, right = st.columns([3, 2], vertical_alignment="bottom") if by_exit else (st, None)
-    pick = left.segmented_control("Chart start", list(charts), default=first, label_visibility="collapsed",
-                                  key=f"chart_start_{b['task']}") or first
-    if by_exit:     # the BE exit toggle (user 2026-12-22), ENTSO-E by default; the pick holds across the BE models
-        held = st.session_state.get("be_exit_pick", C.BE_EXIT_DEFAULT)
-        held = held if held in by_exit else next(iter(by_exit))
-        x = right.container(horizontal_alignment="right").segmented_control(
-            "Imbalance price", list(by_exit), default=held, format_func=C.BE_EXITS.get,
-            key=f"be_exit_{b['task']}", label_visibility="collapsed",
-            help="The PnL's exit price. ENTSO-E final: dashboard.imbalance_dataset, BE, priority "
-                 f"{C.BE_ENTSOE_PRIORITY} (entsoe_final), imbalance_price. 116607 final: "
-                 "public.timeseries 116607 (Zakaria's). An hour: the mean of its four quarter-hours.") or held
-        st.session_state["be_exit_pick"] = x
-        charts = by_exit[x]
-    fig, captions = charts[pick]
+    pick = st.segmented_control("Chart start", list(b["charts"]), default=first, label_visibility="collapsed",
+                                key=f"chart_start_{b['task']}") or first
+    fig, captions = b["charts"][pick]
     st.plotly_chart(fig, width="stretch")
-    if by_exit:     # the picked exit ends before the other one: the deliveries after it are not priced
-        lasts, dl = b.get("exit_last", {}), D.delivery_length(b["m"]["model_name"])
-        known, last = [t for t in lasts.values() if t is not None], lasts.get(x)
-        if known and last is None:
-            st.caption(f"{C.BE_EXITS[x]} has no price for these deliveries yet.")
-        elif known and last < max(known):
-            s = (last - dl).tz_convert(C.PRAGUE)
-            st.caption(f"{C.BE_EXITS[x]} has prices up to {s:%a %d %b %H:%M}-{s + dl:%H:%M} Prague; "
-                       "the later deliveries are not priced.")
     for c in captions:
         st.caption(c)
     # only when late (user 2026-11-17: minimal text): the DB rows are the 15-minute job's last read (D.page_snapshot)
