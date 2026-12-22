@@ -492,7 +492,7 @@ def _be_entsoe(lo, hi) -> pd.DataFrame:
     return out.sort_index()
 
 
-# the columns of each BE exit in a BE card's prices (long, short)
+# the columns of each BE exit in a BE card's prices: (long, short)
 _BE_EXIT_COLS = {"entsoe": ("exit_entsoe_long", "exit_entsoe_short"), "116607": ("exit_116607", "exit_116607")}
 
 
