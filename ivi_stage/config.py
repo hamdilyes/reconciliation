@@ -123,6 +123,14 @@ FR_H_ENTRY_WINDOW_MIN = (127, 120)
 # lead_time_seconds in [3600, 4200), BE on either side; CWP only, his source), exit = the final imbalance price 116607
 # (EUR/MWh; an hour: the mean of its four quarter-hours, all four required), PnL = hours x MW x (exit - entry).
 BE_IMBALANCE_PRICE_TS = 116607
+# BE exit toggle (user 2026-12-22, Zakaria's and our BE models): the page prices the BE card with either exit, ENTSO-E
+# by default: "entsoe" = the BE rows of dashboard.imbalance_dataset at priority BE_ENTSOE_PRIORITY (entsoe_final),
+# brp_long for a long, brp_short for a short (cquanta only: CWP denies the table); "116607" = the final imbalance price
+# above (public.timeseries), Zakaria's own. An hour: the mean of its four quarter-hours, all four required. The page
+# snapshot holds both (data.prices), the page builds the chart of each and the toggle shows one (data.with_exit).
+BE_ENTSOE_PRIORITY = 3
+BE_EXITS = {"entsoe": "ENTSO-E final", "116607": "116607 final"}
+BE_EXIT_DEFAULT = "entsoe"
 # AI CZ last5min (cq-models PR #28 / #29, cz_qn_last5min_gen1 VWAP_SQL, cz_hn_last5min_gen1 labels, user 2026-12-14):
 # entry = VWAP of the contract's prints in [start - 65', start - 60'), or in [start - 120', start - 60') when there is
 # none (the quarter-hour one rounded to the cent, as its SQL), from ote.trades for the contracts starting before

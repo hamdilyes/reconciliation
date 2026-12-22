@@ -476,6 +476,44 @@ def _be_imbalance(lo, hi, conn=None) -> pd.Series:
     return s[~s.index.duplicated(keep="last")]
 
 
+def _be_entsoe(lo, hi) -> pd.DataFrame:
+    """The BE ENTSO-E final imbalance prices (EUR/MWh) of a long and of a short (config.BE_EXITS "entsoe"): the BE
+    quarter-hour rows of dashboard.imbalance_dataset at priority config.BE_ENTSOE_PRIORITY (entsoe_final), brp_long and
+    brp_short, on the quarter-hour END, for the ends in (lo, hi]. cquanta only: CWP denies dashboard.imbalance_dataset."""
+    df = _sql("""
+        SELECT i.value_date, avg(i.imbalance_price_brp_long)::float8 AS exit_long,
+               avg(i.imbalance_price_brp_short)::float8 AS exit_short
+        FROM dashboard.imbalance_dataset i
+        WHERE i.trading_area = 'be' AND i.priority = %(p)s AND i.value_date > %(lo)s AND i.value_date <= %(hi)s
+          AND i.value_date = i.start_value_date + interval '15 minutes'
+        GROUP BY i.value_date""", dict(p=C.BE_ENTSOE_PRIORITY, lo=lo.to_pydatetime(), hi=hi.to_pydatetime()))
+    out = pd.DataFrame({c: pd.to_numeric(df[c], errors="coerce").values for c in ("exit_long", "exit_short")},
+                       index=_utc(df["value_date"]) if not df.empty else pd.DatetimeIndex([], tz="UTC"))
+    return out.sort_index()
+
+
+# the columns of each BE exit in a BE card's prices (long, short)
+_BE_EXIT_COLS = {"entsoe": ("exit_entsoe_long", "exit_entsoe_short"), "116607": ("exit_116607", "exit_116607")}
+
+
+def be_exits(px: pd.DataFrame | None) -> list[str]:
+    """The BE exits (config.BE_EXITS) px has the prices of, in config order: none for other cards."""
+    if px is None:
+        return []
+    return [k for k in C.BE_EXITS if set(_BE_EXIT_COLS[k]) <= set(px.columns)]
+
+
+def with_exit(px: pd.DataFrame | None, exit: str) -> pd.DataFrame | None:
+    """px of a BE card priced with the exit `exit` (config.BE_EXITS): exit_long and exit_short from its columns, as a
+    copy; px itself when it has no prices of that exit (other cards)."""
+    if exit not in be_exits(px):
+        return px
+    long_, short = _BE_EXIT_COLS[exit]
+    out = px.copy()
+    out["exit_long"], out["exit_short"] = out[long_], out[short]
+    return out
+
+
 def _cz5_entry_vwap(lo, hi, conn=None, minutes: int = 15) -> pd.Series:
     """The AI CZ last5min models' entry (cz_qn_last5min_gen1 VWAP_SQL, cz_hn_last5min_gen1 entries): the VWAP of the
     contract of `minutes` (15 or 60) of the prints in [start - 65', start - 60'), or in [start - 120', start - 60') when
@@ -576,12 +614,17 @@ def prices(model_name: str, start: pd.Timestamp, end: pd.Timestamp, live: bool =
                                   start, end, sources, "entry", step)
         imb = _fr_imbalance(start - step, end, 60)
         px = pd.concat([entry, imb], axis=1).reindex(grid)
-    elif card == "be":     # Zakaria's: CWP trades, 116607 (an hour: the mean of its four quarter-hours)
-        m = int(step / pd.Timedelta(minutes=1))
+    elif card == "be":     # Zakaria's: CWP trades; both exits (config.BE_EXITS; an hour: the mean of its four
+        m = int(step / pd.Timedelta(minutes=1))     # quarter-hours), priced with the default one, the page picks
         entry = _cwp_only(lambda lo, hi, conn: _be_entry_vwap(lo, hi, conn, m), start - step, end, sources, "entry")
         qp = _cquanta_then_cwp(_be_imbalance, start - step + QH, end, sources, "exit")
-        px = pd.concat([entry, _per_delivery(qp, step).rename("exit")], axis=1).reindex(grid)
-        px["exit_long"] = px["exit_short"] = px["exit"]
+        en = _be_entsoe(start - step, end)
+        sources["exit_entsoe"] = {"cquanta": int(en.index.isin(pd.date_range(start - step + QH, end, freq=QH)).sum()),
+                                  "CWP": 0}
+        px = pd.concat([entry, _per_delivery(qp, step).rename("exit_116607"),
+                        _per_delivery(en["exit_long"], step).rename("exit_entsoe_long"),
+                        _per_delivery(en["exit_short"], step).rename("exit_entsoe_short")], axis=1).reindex(grid)
+        px = with_exit(px, C.BE_EXIT_DEFAULT)
     elif card == "cz5":    # the AI CZ last5min models': 5 min VWAP (60 min fallback), 113751 / 24.25
         m = int(step / pd.Timedelta(minutes=1))
         entry = _cz5_entry_vwap(start - step, end, None, m)
