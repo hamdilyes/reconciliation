@@ -476,24 +476,24 @@ def _be_imbalance(lo, hi, conn=None) -> pd.Series:
     return s[~s.index.duplicated(keep="last")]
 
 
-def _be_entsoe(lo, hi) -> pd.DataFrame:
-    """The BE ENTSO-E final imbalance prices (EUR/MWh) of a long and of a short (config.BE_EXITS "entsoe"): the BE
-    quarter-hour rows of dashboard.imbalance_dataset at priority config.BE_ENTSOE_PRIORITY (entsoe_final), brp_long and
-    brp_short, on the quarter-hour END, for the ends in (lo, hi]. cquanta only: CWP denies dashboard.imbalance_dataset."""
+def _be_entsoe(lo, hi) -> pd.Series:
+    """The BE ENTSO-E final imbalance price (EUR/MWh, config.BE_EXITS "entsoe"): imbalance_price of the BE quarter-hour
+    rows of dashboard.imbalance_dataset at priority config.BE_ENTSOE_PRIORITY (entsoe_final; one price for both sides,
+    the BE rows leave brp_long / brp_short empty), on the quarter-hour END, for the ends in (lo, hi]. cquanta only: CWP
+    denies dashboard.imbalance_dataset."""
     df = _sql("""
-        SELECT i.value_date, avg(i.imbalance_price_brp_long)::float8 AS exit_long,
-               avg(i.imbalance_price_brp_short)::float8 AS exit_short
+        SELECT i.value_date, avg(i.imbalance_price)::float8 AS exit
         FROM dashboard.imbalance_dataset i
         WHERE i.trading_area = 'be' AND i.priority = %(p)s AND i.value_date > %(lo)s AND i.value_date <= %(hi)s
-          AND i.value_date = i.start_value_date + interval '15 minutes'
+          AND i.value_date = i.start_value_date + interval '15 minutes' AND i.imbalance_price IS NOT NULL
         GROUP BY i.value_date""", dict(p=C.BE_ENTSOE_PRIORITY, lo=lo.to_pydatetime(), hi=hi.to_pydatetime()))
-    out = pd.DataFrame({c: pd.to_numeric(df[c], errors="coerce").values for c in ("exit_long", "exit_short")},
-                       index=_utc(df["value_date"]) if not df.empty else pd.DatetimeIndex([], tz="UTC"))
-    return out.sort_index()
+    if df.empty:
+        return _no_rows("exit")
+    return pd.Series(pd.to_numeric(df["exit"]).values, index=_utc(df["value_date"]), name="exit").sort_index()
 
 
 # the columns of each BE exit in a BE card's prices: (long, short)
-_BE_EXIT_COLS = {"entsoe": ("exit_entsoe_long", "exit_entsoe_short"), "116607": ("exit_116607", "exit_116607")}
+_BE_EXIT_COLS = {"entsoe": ("exit_entsoe", "exit_entsoe"), "116607": ("exit_116607", "exit_116607")}
 
 
 def be_exits(px: pd.DataFrame | None) -> list[str]:
@@ -622,8 +622,7 @@ def prices(model_name: str, start: pd.Timestamp, end: pd.Timestamp, live: bool =
         sources["exit_entsoe"] = {"cquanta": int(en.index.isin(pd.date_range(start - step + QH, end, freq=QH)).sum()),
                                   "CWP": 0}
         px = pd.concat([entry, _per_delivery(qp, step).rename("exit_116607"),
-                        _per_delivery(en["exit_long"], step).rename("exit_entsoe_long"),
-                        _per_delivery(en["exit_short"], step).rename("exit_entsoe_short")], axis=1).reindex(grid)
+                        _per_delivery(en, step).rename("exit_entsoe")], axis=1).reindex(grid)
         px = with_exit(px, C.BE_EXIT_DEFAULT)
     elif card == "cz5":    # the AI CZ last5min models': 5 min VWAP (60 min fallback), 113751 / 24.25
         m = int(step / pd.Timedelta(minutes=1))

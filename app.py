@@ -435,6 +435,7 @@ def load(m: dict) -> dict:
     # a BE card: the chart of each exit (config.BE_EXITS, user 2026-12-22), the toggle above it shows one
     b["charts_by_exit"] = {x: {label: chart_figure(dict(b, px=D.with_exit(px, x)), start) for label, start in starts}
                            for x in D.be_exits(px)} or None
+    b["exit_last"] = {x: D.with_exit(px, x)["exit_long"].last_valid_index() for x in D.be_exits(px)}
     b["charts"] = ((b["charts_by_exit"] or {}).get(C.BE_EXIT_DEFAULT)
                    or {label: chart_figure(b, start) for label, start in starts})
     return b
@@ -647,12 +648,20 @@ def chart(b: dict) -> None:
             "Imbalance price", list(by_exit), default=held, format_func=C.BE_EXITS.get,
             key=f"be_exit_{b['task']}", label_visibility="collapsed",
             help="The PnL's exit price. ENTSO-E final: dashboard.imbalance_dataset, BE, priority "
-                 f"{C.BE_ENTSOE_PRIORITY} (entsoe_final), brp_long for a long, brp_short for a short. 116607 final: "
+                 f"{C.BE_ENTSOE_PRIORITY} (entsoe_final), imbalance_price. 116607 final: "
                  "public.timeseries 116607 (Zakaria's). An hour: the mean of its four quarter-hours.") or held
         st.session_state["be_exit_pick"] = x
         charts = by_exit[x]
     fig, captions = charts[pick]
     st.plotly_chart(fig, width="stretch")
+    if by_exit:     # the picked exit's last price before the last stage delivery: the later ones are not priced
+        last, dl = b.get("exit_last", {}).get(x), D.delivery_length(b["m"]["model_name"])
+        if last is None:
+            st.caption(f"{C.BE_EXITS[x]} has no price for these deliveries yet.")
+        elif not b["s_all"].empty and last < b["s_all"]["value_date"].max():
+            s = (last - dl).tz_convert(C.PRAGUE)
+            st.caption(f"{C.BE_EXITS[x]} has prices up to {s:%a %d %b %H:%M}-{s + dl:%H:%M} Prague; "
+                       "the later deliveries are not priced.")
     for c in captions:
         st.caption(c)
     # only when late (user 2026-11-17: minimal text): the DB rows are the 15-minute job's last read (D.page_snapshot)

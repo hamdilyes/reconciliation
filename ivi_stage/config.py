@@ -125,7 +125,8 @@ FR_H_ENTRY_WINDOW_MIN = (127, 120)
 BE_IMBALANCE_PRICE_TS = 116607
 # BE exit toggle (the user, 2026-12-22, Zakaria's and our BE models): the page prices the BE card with either exit, ENTSO-E
 # by default: "entsoe" = the BE rows of dashboard.imbalance_dataset at priority BE_ENTSOE_PRIORITY (entsoe_final),
-# brp_long for a long, brp_short for a short (cquanta only: CWP denies the table); "116607" = the final imbalance price
+# imbalance_price, one price for both sides (the BE rows leave brp_long / brp_short empty; cquanta only: CWP denies the
+# table; on 2026-12-22 it ends at 30 Nov 23:45-24:00 Brussels, loaded by month); "116607" = the final imbalance price
 # above (public.timeseries), Zakaria's own. An hour: the mean of its four quarter-hours, all four required. The page
 # snapshot holds both (data.prices), the page builds the chart of each and the toggle shows one (data.with_exit).
 BE_ENTSOE_PRIORITY = 3
