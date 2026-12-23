@@ -804,7 +804,7 @@ def registered_folds(model_name: str, versions: list[dict] | None = None) -> lis
         cut = cut.tz_localize("UTC") if cut.tzinfo is None else cut.tz_convert("UTC")
         frm = v["registered"]
         lead = C.REGISTERED_DECISION_LEAD_MIN.get(model_name)
-        if lead is not None:                 # the first delivery decided once the alias moved (on the grid)
+        if lead is not None:                 # the first delivery decided after the alias moved (on the grid)
             frm = (frm + pd.Timedelta(minutes=lead)).ceil(delivery_length(model_name))
         if v.get("run_first_delivery_utc"):
             frm = max(frm, pd.Timestamp(v["run_first_delivery_utc"], tz="UTC"))
