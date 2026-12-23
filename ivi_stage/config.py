@@ -179,7 +179,7 @@ DECISION_LEAD_MIN = 69
 # A version promoted by hand (is-deploy) trades the first delivery whose live run starts after the alias moved: its
 # fold starts at registration + the model's decision lead, rounded up to the delivery grid (data.registered_folds).
 # The AI CZ last5min jobs decide 69 min (QH gate) and 70 min (hour) before delivery start (user 2026-12-22: v2 of each,
-# promoted 16:56 UTC, first traded 18:15 UTC and 19:00 UTC).
+# promoted at 16:56 UTC, first traded 18:15 UTC and 19:00 UTC).
 REGISTERED_DECISION_LEAD_MIN = {"i__cz__qh__xbidlast5min__imb__gen1": 69, "i__cz__hn__xbidlast5min__imb__gen1": 70}
 QH_HOURS = 0.25
 IMBALANCE_PRICE_TS = 113751
