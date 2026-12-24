@@ -223,7 +223,7 @@ STAGE_FIXES = {
     # One correction of the live job each (user 2026-12-11); the first stage row after it was inserted at the UTC time
     # in the comment.
     # Zakaria's code of 17 December with his v2 models (user 2026-12-23): cq-models #40 / #39 merged 19:08 UTC, v2
-    # @stage 19:13 UTC, no BE run in between. QH: first v2 row inserted 19:19:09; H: first v2 row inserted 19:49:24
+    # @stage 19:13 UTC; no BE run in between. QH: first v2 row inserted 19:19:09; H: first v2 row inserted 19:49:24
     # (the H runs had aborted at minute 48 since 2026-12-18 15:00).
     "i__be__qh__xbidlast10min__imb__gen1": [("2026-12-11 00:15", "Code correction"),    # 2026-12-10 23:04:09
                                             ("2026-12-23 20:30", "Code of 17 Dec + v2 (PR #40)")],
