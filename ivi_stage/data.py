@@ -1129,6 +1129,22 @@ def _live_probabilities(event_id: str, deliveries: list[str]) -> dict[str, dict]
     return out
 
 
+def _brussels_delivery(log: str) -> tuple[pd.Timestamp, pd.Timestamp] | None:
+    """(start, end) UTC of the delivery a log names as Salah's BE last7min jobs do ("delivery 2026-12-25 00:00-00:15
+    Brussels (23:00-23:15 UTC)"), None when it names none that way. The UTC date is the Brussels one or the day
+    before (Brussels is ahead of UTC)."""
+    d = re.search(r"delivery (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})-\d{2}:\d{2} Brussels \((\d{2}:\d{2})-(\d{2}:\d{2}) UTC\)",
+                  log)
+    if not d:
+        return None
+    local = pd.Timestamp(f"{d.group(1)} {d.group(2)}", tz="UTC")       # the Brussels wall time, read as UTC
+    start = pd.Timestamp(f"{d.group(1)} {d.group(3)}", tz="UTC")
+    start -= pd.Timedelta(days=1) if start > local else pd.Timedelta(0)
+    end = pd.Timestamp(f"{start:%Y-%m-%d} {d.group(4)}", tz="UTC")
+    end += pd.Timedelta(days=1) if end <= start else pd.Timedelta(0)
+    return start, end
+
+
 def _live_inputs(event_id: str, deliveries: list[str]) -> dict[str, dict]:
     """What each live run of a model like Dany's FR one logged for its delivery (END stamp, as text, keyed like the
     input): its position line and the inputs missing at its gate ("inputs 11/14, missing [...]"). Reads the event's
@@ -1150,14 +1166,18 @@ def _live_inputs(event_id: str, deliveries: list[str]) -> dict[str, dict]:
         for job in rows:
             log = _job_log(url, key, job) or ""
             d = re.search(r"\((\d{4}-\d{2}-\d{2}) \d{2}:\d{2}-(\d{2}:\d{2}) UTC\)", log)
-            if not d:
+            if d:
+                end = pd.Timestamp(f"{d.group(1)} {d.group(2)}", tz="UTC")
+                end += pd.Timedelta(days=1) if d.group(2) == "00:00" else pd.Timedelta(0)
+            elif _brussels_delivery(log):                  # Salah's BE last7min jobs
+                end = _brussels_delivery(log)[1]
+            else:
                 continue
-            end = pd.Timestamp(f"{d.group(1)} {d.group(2)}", tz="UTC")
-            end += pd.Timedelta(days=1) if d.group(2) == "00:00" else pd.Timedelta(0)
             # FR: "inputs 11/14, missing [...]"; CZ hourly: "inputs 10/11, missing at the decision [...]"; the AI
             # last5min jobs: "...; inputs 5/6, missing [...]; ..."; Zakaria's BE jobs: "features 220/229 (96.1%)...;
-            # missing [...]", and a "late inputs, ...: <series> <quarter>; ..." line before it
-            p = re.search(r"\] ((?:LONG|SHORT|NO TRADE) [+-]?[\d.]+ MW)[^\n]*?; (?:inputs|features) (\d+)/(\d+)"
+            # missing [...]", and a "late inputs, ...: <series> <quarter>; ..." line before it; Salah's BE last7min
+            # jobs: "FLAT +0 MW for ..., score +0.5192; inputs 17/19, missing [...]"
+            p = re.search(r"\] ((?:LONG|SHORT|NO TRADE|FLAT) [+-]?[\d.]+ MW)[^\n]*?; (?:inputs|features) (\d+)/(\d+)"
                           r"([^\n]*)", log)
             if end in want and want[end] not in out and p:
                 miss = re.search(r"[,;] missing(?: at the decision)? (\[.*?\])", p.group(4))
@@ -1219,7 +1239,7 @@ def _job_record(job: dict, log: str) -> dict:
     rec = {"job": job["id"], "event": job.get("event"), "run_utc": f"{started:%Y-%m-%d %H:%M:%S}",
            "exit": job.get("code"), "source": "xyOps job log"}
     p = (re.search(r"final prediction ((?:LONG|SHORT|NO TRADE|FLAT)\w*) \(([+-]?[\d.]+)\)", log)      # CZ QH
-         or re.search(r"\] ((?:LONG|SHORT|NO TRADE)) ([+-]?[\d.]+) MW", log))                          # FR, CZ hourly
+         or re.search(r"\] ((?:LONG|SHORT|NO TRADE|FLAT)) ([+-]?[\d.]+) MW", log))                     # FR, CZ hourly, BE
     if p:
         rec["position_mw"], rec["logged"] = float(p.group(2)), f"{p.group(1)} {float(p.group(2)):+.2f} MW"
     lim = re.search(r" MW at a limit [<>]= ([+-]?[\d.]+) EUR/MWh", log)        # FR with entry limit
@@ -1287,22 +1307,28 @@ def live_missing(event_ids, starts: list[pd.Timestamp]) -> dict[str, dict]:
 def _logged_delivery(log: str, start: pd.Timestamp) -> dict | None:
     """What a live run's log says about the delivery starting at `start` (UTC), None when the log is of another one:
     the position, the score, the features it missed and the row it scored (Zakaria's BE hourly job logs it as
-    "inputs {...}"; None when the job logs no row)."""
+    "inputs {...}", Salah's BE last7min jobs as "features {...}" at 4 decimals with their inputs missing; None when the
+    job logs no row)."""
     import ast
 
     d = re.search(r"\((\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})-\d{2}:\d{2} UTC\)", log)
-    if not d or pd.Timestamp(f"{d.group(1)} {d.group(2)}", tz="UTC") != start:
+    if d:
+        logged = pd.Timestamp(f"{d.group(1)} {d.group(2)}", tz="UTC")
+    else:
+        logged = (_brussels_delivery(log) or (None,))[0]
+    if logged is None or logged != start:
         return None
     rec: dict = {"position_mw": None, "score": None, "score_text": None, "missing": None, "row": None}
-    p = re.search(r"\] (LONG|SHORT|NO TRADE) ([+-]?[\d.]+) MW([^\n]*)", log)
+    p = re.search(r"\] (LONG|SHORT|NO TRADE|FLAT) ([+-]?[\d.]+) MW([^\n]*)", log)
     if p:
         rec["position_mw"] = float(p.group(2))
         sc = re.search(r", score ([+-]?[\d.]+)", p.group(3))
         rec["score"] = float(sc.group(1)) if sc else None
         rec["score_text"] = sc.group(1) if sc else None     # as printed: its decimals (predict_be.same_score)
-        miss = re.search(r"; missing (\[.*?\])", p.group(3))
+        miss = (re.search(r"; missing (\[.*?\])", p.group(3))
+                or re.search(r"; inputs \d+/\d+, missing (\[.*?\])", p.group(3)))      # Salah's: its inputs
         rec["missing"] = ast.literal_eval(miss.group(1)) if miss else []
-    row = re.search(r"\] inputs (\{[^\n]*\})", log)
+    row = re.search(r"\] (?:inputs|features) (\{[^\n]*\})", log)
     if row:
         rec["row"] = json.loads(row.group(1))
     late = re.search(r"\] late inputs, not in the DB at the pull, the features they feed left missing: ([^\n]*)", log)
