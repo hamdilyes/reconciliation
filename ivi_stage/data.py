@@ -476,6 +476,44 @@ def _be_imbalance(lo, hi, conn=None) -> pd.Series:
     return s[~s.index.duplicated(keep="last")]
 
 
+def _be7_entry_vwap(lo, hi, conn, minutes: int) -> pd.Series:
+    """Salah's BE last7min entry (training script month_query + trade_window(.., 60, 67), e_vwap / he_vwap): the VWAP
+    sum(price x volume) / sum(volume) of the EPEX prints of the BE contract of `minutes` (15 or 60), BE on either side,
+    traded 67 to 60 min before the delivery start (lead_time_seconds in [3600, 4020)), on the delivery END, for the ends
+    in (lo, hi]. No print = no row."""
+    w0, w1 = C.BE7_ENTRY_WINDOW_MIN
+    df = _sql("""
+        SELECT t.delivery_end AS value_date, sum(t.price * t.volume) / NULLIF(sum(t.volume), 0) AS vwap
+        FROM exchange_market_data.trades t
+        WHERE t.data_source = 'epex' AND (t.trading_area_buy = 'be' OR t.trading_area_sell = 'be')
+          AND t.delivery_len_minutes = %(m)s AND t.delivery_end > %(lo)s AND t.delivery_end <= %(hi)s
+          AND t.lead_time_seconds >= %(s1)s AND t.lead_time_seconds < %(s0)s
+        GROUP BY t.delivery_end""", dict(lo=lo.to_pydatetime(), hi=hi.to_pydatetime(), m=minutes, s1=60 * w1,
+                                          s0=60 * w0), conn=conn)
+    if df.empty:
+        return _no_rows("entry")
+    s = pd.Series(pd.to_numeric(df["vwap"], errors="coerce").values, index=_utc(df["value_date"]), name="entry")
+    return s.dropna().sort_index()
+
+
+def _be7_nrt(lo, hi, conn=None) -> pd.Series:
+    """Salah's BE last7min exit (training script nrt_query, exit_nrt): per quarter-hour of 116607 the last value Elia
+    stored within C.BE7_NRT_WITHIN of its first version (public.timeseries_history), on the quarter-hour END, for the
+    ends in (lo, hi]. A quarter-hour with no version = no row."""
+    df = _sql(f"""
+        WITH h AS (SELECT value_date, tech_ts, value_data, min(tech_ts) OVER (PARTITION BY value_date) first_ts
+                   FROM public.timeseries_history
+                   WHERE timeserie_id = %(ts)s AND value_date > %(lo)s AND value_date <= %(hi)s)
+        SELECT value_date, ((array_agg(value_data ORDER BY tech_ts DESC)
+                   FILTER (WHERE tech_ts <= first_ts + interval '{C.BE7_NRT_WITHIN}'))[1])::float8 AS v_nrt
+        FROM h GROUP BY 1""", dict(ts=C.BE_IMBALANCE_PRICE_TS, lo=lo.to_pydatetime(), hi=hi.to_pydatetime()),
+              conn=conn)
+    if df.empty:
+        return _no_rows("exit")
+    s = pd.Series(pd.to_numeric(df["v_nrt"], errors="coerce").values, index=_utc(df["value_date"]), name="exit")
+    return s.dropna().sort_index()
+
+
 def _cz5_entry_vwap(lo, hi, conn=None, minutes: int = 15) -> pd.Series:
     """The AI CZ last5min models' entry (cz_qn_last5min_gen1 VWAP_SQL, cz_hn_last5min_gen1 entries): the VWAP of the
     contract of `minutes` (15 or 60) of the prints in [start - 65', start - 60'), or in [start - 120', start - 60') when
@@ -580,6 +618,12 @@ def prices(model_name: str, start: pd.Timestamp, end: pd.Timestamp, live: bool =
         m = int(step / pd.Timedelta(minutes=1))
         entry = _cwp_only(lambda lo, hi, conn: _be_entry_vwap(lo, hi, conn, m), start - step, end, sources, "entry")
         qp = _cquanta_then_cwp(_be_imbalance, start - step + QH, end, sources, "exit")
+        px = pd.concat([entry, _per_delivery(qp, step).rename("exit")], axis=1).reindex(grid)
+        px["exit_long"] = px["exit_short"] = px["exit"]
+    elif card == "be7":    # Salah's BE last7min: CWP EPEX prints [-67', -60'), 116607 nrt (an hour: mean of its four)
+        m = int(step / pd.Timedelta(minutes=1))
+        entry = _cwp_only(lambda lo, hi, conn: _be7_entry_vwap(lo, hi, conn, m), start - step, end, sources, "entry")
+        qp = _cquanta_then_cwp(_be7_nrt, start - step + QH, end, sources, "exit")
         px = pd.concat([entry, _per_delivery(qp, step).rename("exit")], axis=1).reindex(grid)
         px["exit_long"] = px["exit_short"] = px["exit"]
     elif card == "cz5":    # the AI CZ last5min models': 5 min VWAP (60 min fallback), 113751 / 24.25
