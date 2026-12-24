@@ -71,13 +71,15 @@ STAGE_GRID_FROM = {"i__cz__qh__xbidlast7min__imb__gen1": "2026-12-01 19:15",
 DELIVERY_MINUTES = {"i__cz__hn__xbidlast7min__imb__gen1": 60, "i__cz__hn__xbidlast5min__imb__gen1": 60,
                     "i__be__h__xbidlast10min__imb__gen1": 60, "i__fr__hn__xbidlast7min__imb__gen1": 60,
                     "i__fr__hn__xbidlast7min__imb__gen1__limit": 60,
-                    "i__be__h__xbidlast9min__imb__gen_1_AI": 60}
+                    "i__be__h__xbidlast9min__imb__gen_1_AI": 60, "i__be__h__xbidlast7min__imb__gen1": 60}
 # Who owns each model: the dropdown shows "<owner> - <COUNTRY>-<QH|H>-lag<N>" (user 2026-12-02, e.g. "Salah -
 # CZ-QH-lag6"), the full model name under it. A model without an owner here shows its model name.
 MODEL_OWNERS = {"i__cz__qh__xbidlast7min__imb__gen1": "Salah", "i__cz__hn__xbidlast7min__imb__gen1": "Salah",
                 "i__fr__qh__xbidlast7min__imb__gen1": "Dany", "i__fr__qh__xbidlast7min__imb__gen1__limit": "Dany",
                 "i__fr__hn__xbidlast7min__imb__gen1": "Dany", "i__fr__hn__xbidlast7min__imb__gen1__limit": "Dany",
                 "i__be__qh__xbidlast10min__imb__gen1": "Zakaria", "i__be__h__xbidlast10min__imb__gen1": "Zakaria",
+                # Salah's BE last7min models (cq-models PR #48, user 2026-12-25: "name them using Salah")
+                "i__be__qh__xbidlast7min__imb__gen1": "Salah", "i__be__h__xbidlast7min__imb__gen1": "Salah",
                 # the CZ last5min models (cq-models PR #28, #29): "AI", at the very bottom of the dropdown
                 # (user 2026-12-10, AI_OWNER)
                 "i__cz__qh__xbidlast5min__imb__gen1": "AI", "i__cz__hn__xbidlast5min__imb__gen1": "AI",
@@ -123,6 +125,13 @@ FR_H_ENTRY_WINDOW_MIN = (127, 120)
 # lead_time_seconds in [3600, 4200), BE on either side; CWP only, his source), exit = the final imbalance price 116607
 # (EUR/MWh; an hour: the mean of its four quarter-hours, all four required), PnL = hours x MW x (exit - entry).
 BE_IMBALANCE_PRICE_TS = 116607
+# Salah's BE last7min models (cq-models PR #48, his training script's target, user 2026-12-25): entry = VWAP of the
+# EPEX BE contract (15 min; the hour: its 60-min contract) traded 67 to 60 min before the delivery start (trade_window:
+# lead_time_seconds in [3600, 4020), BE on either side, sum(price x volume) / sum(volume); CWP only, as his month_query
+# after TRADES_CQUANTA_END), exit = 116607 as his nrt_query stores it (the last value stored within an hour of its
+# first tech_ts; an hour: the mean of its four quarter-hours, all four required). Card "be7".
+BE7_ENTRY_WINDOW_MIN = (67, 60)
+BE7_NRT_WITHIN = "1 hour"
 # AI CZ last5min (cq-models PR #28 / #29, cz_qn_last5min_gen1 VWAP_SQL, cz_hn_last5min_gen1 labels, user 2026-12-14):
 # entry = VWAP of the contract's prints in [start - 65', start - 60'), or in [start - 120', start - 60') when there is
 # none (the quarter-hour one rounded to the cent, as its SQL), from ote.trades for the contracts starting before
@@ -136,7 +145,9 @@ PRICE_CARDS = {"i__cz__qh__xbidlast7min__imb__gen1": "cz", "i__fr__qh__xbidlast7
                "i__cz__qh__xbidlast5min__imb__gen1": "cz5", "i__cz__hn__xbidlast5min__imb__gen1": "cz5",
                "i__fr__hn__xbidlast7min__imb__gen1": "fr_h", "i__fr__hn__xbidlast7min__imb__gen1__limit": "fr_h",
                # our BE models: their own target code (be_qn_ai / be_hn_ai) prices as Zakaria's card
-               "i__be__qh__xbidlast9min__imb__gen_1_AI": "be", "i__be__h__xbidlast9min__imb__gen_1_AI": "be"}
+               "i__be__qh__xbidlast9min__imb__gen_1_AI": "be", "i__be__h__xbidlast9min__imb__gen_1_AI": "be",
+               # Salah's BE last7min models: his own target code (BE7_*)
+               "i__be__qh__xbidlast7min__imb__gen1": "be7", "i__be__h__xbidlast7min__imb__gen1": "be7"}
 LIMIT_MODELS = {"i__fr__qh__xbidlast7min__imb__gen1__limit", "i__fr__hn__xbidlast7min__imb__gen1__limit"}
 # Under a red Current stage status, a green line with the aligned quarter-hours in a row since the newest mismatch
 # (user 2026-12-09: FR lag6 without limit, as it was never fixed its total stays below 100%; then the limit model too)
@@ -183,7 +194,9 @@ DECISION_LEAD_MIN = 69
 # Zakaria's BE code of 17 December decides 70 min before delivery start (DECISION_BEFORE_START; v2 promoted 19:13 UTC
 # on 2026-12-23, first traded 20:30 UTC and 21:00 UTC).
 REGISTERED_DECISION_LEAD_MIN = {"i__cz__qh__xbidlast5min__imb__gen1": 69, "i__cz__hn__xbidlast5min__imb__gen1": 70,
-                                "i__be__qh__xbidlast10min__imb__gen1": 70, "i__be__h__xbidlast10min__imb__gen1": 70}
+                                "i__be__qh__xbidlast10min__imb__gen1": 70, "i__be__h__xbidlast10min__imb__gen1": 70,
+                                # Salah's BE last7min jobs (PR #48): DECISION 71 min before the start
+                                "i__be__qh__xbidlast7min__imb__gen1": 71, "i__be__h__xbidlast7min__imb__gen1": 71}
 QH_HOURS = 0.25
 IMBALANCE_PRICE_TS = 113751
 
@@ -258,6 +271,12 @@ CZ_H_COPY = {"trainer": "train_cz_h.py",
 # budget: the deliveries a 15-minute run replays at most, daytime and night together (the daytime ones first).
 NIGHT_BE_QH = {"area": "be", "minutes": 15, "need_min": 120, "budget": 8}
 NIGHT_BE_H = {"area": "be", "minutes": 60, "need_min": 180, "budget": 4}
+# Salah's BE last7min models read the trades of the delivery's own contract, the next quarter-hour's and the hourly
+# contract of its hour (negative need_min: up to 15 min after the delivery end; need_hour: up to its hour's end too).
+# saved_row: his log prints the row at 4 decimals, so the decision row is the saved daytime replay row when it equals
+# the logged one at those decimals (predict_be_sa.decision_row).
+NIGHT_BE7_QH = {"area": "be", "minutes": 15, "need_min": -15, "need_hour": True, "budget": 8, "saved_row": True}
+NIGHT_BE7_H = {"area": "be", "minutes": 60, "need_min": -15, "budget": 4, "saved_row": True}
 
 BACKTEST_RECIPES = {
     "ivi_cz_qn_lag6_gen1": {       # Salah's CZ model
@@ -387,6 +406,23 @@ BACKTEST_RECIPES = {
         "registered": {"check": "files", "task_files": "origin/main"},
         "diagnostics": "live_inputs", "db_app": "ivi-stage-dashboard:backtest",
         "replay_once": True, "current_max_qh": 4, "one_shot": True, "night": NIGHT_BE_H,
+    },
+    # Salah's BE last7min models (cq-models PR #48, exp 426 / 427, v1 @stage 2026-12-24 20:44 / 20:45 UTC, first
+    # traded 23:00 UTC): "registered" folds, the MLflow version itself, files hashed; the live job's own replay
+    # (predict_be_sa.py: open_model, live_inputs.Inputs at the decision without the data cache, decide). night: as the
+    # AI and Zakaria BE models (user 2026-12-25), the trades from CWP with his training script's own CWP block. No
+    # one_shot yet: each live query carries its delivery's decision cut, so each delivery is pulled on its own.
+    "ivi_be_qn_lag6_last7min_gen1": {
+        "method": "replay_qh_code", "predictor": "predict_be_sa.py", "folds": "registered",
+        "registered": {"check": "files", "task_files": "origin/main"},
+        "diagnostics": "live_inputs", "db_app": "ivi-stage-dashboard:backtest",
+        "replay_once": True, "current_max_qh": 8, "night": NIGHT_BE7_QH,
+    },
+    "ivi_be_hn_lag9_last7min_gen1": {
+        "method": "replay_hour_code", "predictor": "predict_be_sa.py", "folds": "registered",
+        "registered": {"check": "files", "task_files": "origin/main"},
+        "diagnostics": "live_inputs", "db_app": "ivi-stage-dashboard:backtest",
+        "replay_once": True, "current_max_qh": 4, "night": NIGHT_BE7_H,
     },
 }
 # Models without a backtest recipe whose MLflow versions still get the backtest's own copy (run_backtest.ensure_copies)
